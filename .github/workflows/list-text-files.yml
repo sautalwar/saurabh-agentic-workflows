@@ -1,0 +1,20 @@
+name: List Text Files
+
+on:
+  workflow_dispatch:  # Allows manual triggering
+
+jobs:
+  list-files:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Find and list all text files
+        run: |
+          echo "=== Text Files Found ==="
+          find . -type f \( -name "*.txt" -o -name "*.md" -o -name "*.log" \) | sort
+          echo ""
+          echo "=== Count ==="
+          find . -type f \( -name "*.txt" -o -name "*.md" -o -name "*.log" \) | wc -l
