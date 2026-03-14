@@ -1,0 +1,116 @@
+name: Start Docker Desktop (Self-Hosted Only)
+
+# ⚠️ WARNING: This workflow ONLY works with self-hosted Windows runners
+# It will NOT work on GitHub-hosted runners
+# 
+# To use this workflow:
+# 1. Set up a self-hosted runner on your Windows machine
+# 2. Follow: https://docs.github.com/en/actions/hosting-your-own-runners
+# 3. Tag your runner with 'windows' and 'docker'
+# 4. Then this workflow can control Docker Desktop on YOUR computer
+
+on:
+  workflow_dispatch:  # Manual trigger only
+    inputs:
+      action:
+        description: 'Action to perform'
+        required: true
+        type: choice
+        options:
+          - start
+          - restart
+          - diagnose
+          - status
+
+jobs:
+  docker-control:
+    name: Control Docker Desktop on Local Machine
+    runs-on: [self-hosted, windows, docker]  # Requires self-hosted runner
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Check Docker Desktop Status
+        if: github.event.inputs.action == 'status'
+        shell: pwsh
+        run: |
+          Write-Host "Checking Docker Desktop status..." -ForegroundColor Cyan
+          .\diagnose-docker.ps1
+      
+      - name: Start Docker Desktop
+        if: github.event.inputs.action == 'start'
+        shell: pwsh
+        run: |
+          Write-Host "Starting Docker Desktop..." -ForegroundColor Cyan
+          .\start-docker-desktop.ps1
+      
+      - name: Restart Docker Desktop
+        if: github.event.inputs.action == 'restart'
+        shell: pwsh
+        run: |
+          Write-Host "Restarting Docker Desktop..." -ForegroundColor Cyan
+          .\start-docker-desktop.ps1 -Force
+      
+      - name: Run Diagnostics
+        if: github.event.inputs.action == 'diagnose'
+        shell: pwsh
+        run: |
+          Write-Host "Running Docker Desktop diagnostics..." -ForegroundColor Cyan
+          .\diagnose-docker.ps1 -SaveReport
+      
+      - name: Upload Diagnostic Report
+        if: github.event.inputs.action == 'diagnose'
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-diagnostic-report
+          path: docker-diagnostic-report.txt
+      
+      - name: Verify Docker is Working
+        shell: pwsh
+        run: |
+          Write-Host "Verifying Docker..." -ForegroundColor Cyan
+          docker version
+          docker ps
+          Write-Host "✅ Docker is working!" -ForegroundColor Green
+
+# ================================
+# SETUP INSTRUCTIONS
+# ================================
+# 
+# This workflow requires a self-hosted runner on your Windows machine.
+# Self-hosted runners allow GitHub Actions to run on YOUR computer instead of GitHub's servers.
+# 
+# To set up a self-hosted runner:
+# 
+# 1. Go to your repository on GitHub
+# 2. Click Settings → Actions → Runners
+# 3. Click "New self-hosted runner"
+# 4. Choose Windows
+# 5. Follow the installation instructions in PowerShell:
+#    
+#    # Example commands (use the ones GitHub provides):
+#    mkdir actions-runner; cd actions-runner
+#    Invoke-WebRequest -Uri https://github.com/actions/runner/releases/download/v2.XXX/actions-runner-win-x64-2.XXX.zip -OutFile actions-runner-win-x64-2.XXX.zip
+#    Expand-Archive -Path .\actions-runner-win-x64-2.XXX.zip -DestinationPath .
+#    .\config.cmd --url https://github.com/YOUR_USERNAME/YOUR_REPO --token YOUR_TOKEN
+#    .\run.cmd
+# 
+# 6. When prompted for labels, add: windows,docker
+# 
+# 7. Keep the runner process running (or install as a Windows service)
+# 
+# After setup, this workflow will run on YOUR computer and can control Docker Desktop!
+# 
+# ================================
+# ALTERNATIVE: Use 'act' for Local Testing
+# ================================
+# 
+# If you don't want to set up a self-hosted runner, use 'act' instead:
+# 
+#   act workflow_dispatch -W .github/workflows/docker-health-check.yml
+# 
+# Or use the PowerShell scripts directly:
+# 
+#   .\start-docker-desktop.ps1
+#   .\diagnose-docker.ps1

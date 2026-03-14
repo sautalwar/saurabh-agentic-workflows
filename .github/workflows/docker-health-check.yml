@@ -1,0 +1,98 @@
+name: Docker Health Check
+
+# IMPORTANT: This workflow runs on GITHUB'S SERVERS, not your local computer
+# GitHub Actions runs in the cloud on GitHub-hosted runners
+# To run workflows locally on your computer, use: act workflow_dispatch
+
+on:
+  workflow_dispatch:  # Manual trigger
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '0 0 * * *'  # Daily at midnight UTC
+
+jobs:
+  docker-check:
+    name: Check Docker Availability
+    runs-on: ubuntu-latest  # This runs on GitHub's Linux server
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Check Docker installation
+        run: |
+          echo "=== Docker Version ==="
+          docker --version
+          docker compose version
+          
+      - name: Check Docker daemon
+        run: |
+          echo "=== Docker Info ==="
+          docker info
+          
+      - name: Test Docker with hello-world
+        run: |
+          echo "=== Running Hello World Container ==="
+          docker run hello-world
+          
+      - name: List text files in repository (using Docker)
+        run: |
+          echo "=== Finding Text Files with Docker ==="
+          docker run --rm -v ${{ github.workspace }}:/workspace alpine:latest sh -c "
+            echo '=== Text Files Found ==='
+            find /workspace -type f \( -name '*.txt' -o -name '*.md' -o -name '*.log' \) | sort
+            echo ''
+            echo '=== Count ==='
+            find /workspace -type f \( -name '*.txt' -o -name '*.md' -o -name '*.log' \) | wc -l
+          "
+      
+      - name: Docker container stats
+        run: |
+          echo "=== Docker System Info ==="
+          docker system df
+          
+      - name: Summary
+        run: |
+          echo "✅ Docker is available and working on GitHub Actions!"
+          echo "   This workflow ran on GitHub's servers, not your local computer"
+
+  docker-build-example:
+    name: Build Docker Image Example
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Create sample Dockerfile
+        run: |
+          cat > Dockerfile <<'EOF'
+          FROM alpine:latest
+          RUN apk add --no-cache bash
+          WORKDIR /app
+          COPY . /app
+          CMD ["echo", "Container built successfully!"]
+          EOF
+      
+      - name: Build Docker image
+        run: |
+          echo "=== Building Docker Image ==="
+          docker build -t test-image:latest .
+          
+      - name: Run Docker container
+        run: |
+          echo "=== Running Container ==="
+          docker run --rm test-image:latest
+          
+      - name: List Docker images
+        run: |
+          echo "=== Docker Images ==="
+          docker images
+
+# NOTE: To run this workflow on your LOCAL computer:
+# 1. Install Docker Desktop and ensure it's running
+# 2. Use 'act' tool: act workflow_dispatch -W .github/workflows/docker-health-check.yml
+# 3. Or use the PowerShell scripts:
+#    - .\start-docker-desktop.ps1  (start Docker Desktop)
+#    - .\diagnose-docker.ps1       (check Docker status)
